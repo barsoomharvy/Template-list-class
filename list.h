@@ -1,4 +1,4 @@
-/////////////////////////  listtemplate.h file  //////////////////////////////
+/////////////////////////  list.h file  //////////////////////////////
 // Simple linked list, uses Node as linked list node
 
 #ifndef LIST_H
@@ -199,14 +199,10 @@ bool List<T>::remove(const T& target, T*& p)
     //checking if the head is the target value
     if (*head->data == target)
     {
-        p = head->data; //setting the data to p and the walking had to delete the node.
+        p = head->data; //handing the data to the caller, who now owns it.
         Node* temp = head;
         head = head->next;
-        
-        if (temp->data != NULL)
-            delete temp->data;
-        
-        delete temp;
+        delete temp;    //only the node is deleted, not the data given to p.
         return true;
     }
     
@@ -219,11 +215,7 @@ bool List<T>::remove(const T& target, T*& p)
             p = cur->next->data;
             Node* temp = cur->next;
             cur->next = cur->next->next;
-            //data could be null.
-            if (temp->data != NULL)
-                delete temp->data;
-            
-            delete temp;
+            delete temp;    //only the node is deleted, not the data given to p.
             return true;
         }
         
@@ -275,11 +267,11 @@ template <typename T>
 void List<T>::buildList(ifstream& infile) {
    T* ptr;
    bool successfulRead;                            // read good data
-   bool success;                                   // successfully insert
+   bool success = true;                            // successfully insert
    for (;;) {
       ptr = new T;
       successfulRead = ptr->setData(infile);       // fill the T object
-      if (infile.eof()) {
+      if (!infile) {                // end of file, missing file or bad input
          delete ptr;
          break;
       }
@@ -335,14 +327,13 @@ void List<T>::merge(List& list1, List& list2)
         list1.makeEmpty();
         return;
     }
-    //if the parameters are the same, we make empty the object, and set it to one of
-    //the lists since they're same and no merge is one of them.
-    if(list1 == list2)
+    //if both parameters are the same list object, there is nothing to merge,
+    //so we move its nodes into the calling object.
+    if (&list1 == &list2)
     {
         makeEmpty();
-        *this = list1;
-        list1.makeEmpty();
-        list2.makeEmpty();
+        head = list1.head;
+        list1.head = NULL;
         return;
     }
     
@@ -360,7 +351,7 @@ void List<T>::merge(List& list1, List& list2)
     }
     //same logic as previous if statement. Using else if statement so it is
     //skipped if there are duplicates
-    else if (*list2.head->data < *list1.head->data)
+    else
     {
         fakeHead = list2.head;
         list2.head = list2.head->next;
@@ -414,11 +405,12 @@ void List<T>::merge(List& list1, List& list2)
             cur = cur->next;
         }
     }
-    //emptying object so we set it to fakeHead
-    makeEmpty();
-    //leaving the parameters' head to null
+    //detaching the parameters' nodes first, since they're now in the merged
+    //list and the object may be one of the parameters.
     list1.head = NULL;
     list2.head = NULL;
+    //emptying object so we set it to fakeHead
+    makeEmpty();
     head = fakeHead;
 
 }
@@ -454,7 +446,7 @@ void List<T>::intersect(List& list1, List& list2)
         return;
     }
     
-    Node* fakeHead;
+    Node* fakeHead = NULL;    //stays NULL if the lists have nothing in common
     Node* cur = list1.head;
     Node* cur2 = list2.head;
     
@@ -523,12 +515,14 @@ void List<T>::intersect(List& list1, List& list2)
 template <typename T>
 void List<T>::copy(const List& copy)
 {
+    head = NULL;
     //setting the head nodes first
     if (copy.head != NULL)
     {
         head = new Node;
         head->data = new T;
         *head->data = *copy.head->data;
+        head->next = NULL;
     
         //cur pointing to head so we connect the next nodes using next.
         Node* cur = head;
